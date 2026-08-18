@@ -1,0 +1,9 @@
+{
+  "domain": "lgac_ew11",
+  "name": "LG Air Conditioner (EW11 Local Socket)",
+    "documentation": "https://github.com/jangshik/lgac_pi485_ew11_orig",
+  "codeowners": ["@jangshik"],
+  "config_flow": true,
+  "iot_class": "local_push",
+  "version": "2026.1.0"
+}
