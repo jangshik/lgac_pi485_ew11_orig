@@ -17,7 +17,8 @@ class LGACAirConditioner(ClimateEntity):
         self._indoor = indoor_idx
         self._temp_step = temp_step
         
-        display_idx = indoor_idx + 1
+        # [핵심 수정] 패킷의 주소 값(1, 2...)을 그대로 엔티티 ID 번호로 사용 (밀림 현상 방지)
+        display_idx = indoor_idx
         self.entity_id = f"climate.lgac_{display_idx:02d}_cm"
         self._attr_unique_id = f"lgac_{group_idx:02x}_{indoor_idx:02x}_cm"
         self._attr_name = f"에어컨 {display_idx:02d}"
@@ -44,7 +45,7 @@ class LGACAirConditioner(ClimateEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        display_idx = self._indoor + 1
+        display_idx = self._indoor
         return DeviceInfo(
             identifiers={(DOMAIN, f"lgac_device_{self._group:02x}_{self._indoor:02x}")},
             name=f"에어컨 {display_idx:02d}",

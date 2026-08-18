@@ -4,6 +4,6 @@ CONF_IP = "ip"
 CONF_PORT = "port"
 CONF_TEMP_STEP = "temp_step"
 CONF_SYSTEM_TYPE = "system_type"
-CONF_TEMP_MODE = "temp_mode"  # 온도 계산/파싱 방식 선택 상수
+CONF_TEMP_MODE = "temp_mode"
 SIGNAL_NEW_DEVICE = f"{DOMAIN}_new_device"
 SIGNAL_UPDATE_DEVICE = f"{DOMAIN}_update_device"

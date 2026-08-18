@@ -12,7 +12,7 @@ class LGACSubSensor(SensorEntity):
         self._indoor = indoor_idx
         self.sensor_type = sensor_type 
         
-        display_idx = indoor_idx + 1
+        display_idx = indoor_idx
         self.entity_id = f"sensor.lgac_{display_idx:02d}_{sensor_type}"
         self._attr_unique_id = f"lgac_{group_idx:02x}_{indoor_idx:02x}_{sensor_type}"
         

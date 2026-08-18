@@ -23,9 +23,9 @@ class LGACEW11ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     "multi_pipe": "다배관 (PI485 Gateway 연동)"
                 }),
                 vol.Required(CONF_TEMP_MODE, default="standard"): vol.In({
-                    "standard": "기본 스케일 (1:1 정수)",
-                    "hex_decode": "16진수/BCD 변환 (예: 0x24 -> 24)",
-                    "divide_ten": "10배수 축소 (예: 240 -> 24.0)",
+                    "standard": "기본 보정 스케일 (추천)",
+                    "hex_decode": "16진수 변환",
+                    "divide_ten": "10배수 축소",
                     "offset_shift": "오프셋 보정 모드"
                 }),
             })

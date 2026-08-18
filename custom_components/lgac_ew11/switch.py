@@ -16,7 +16,7 @@ class LGACLockSwitch(SwitchEntity):
         self._group = group_idx
         self._indoor = indoor_idx
         
-        display_idx = indoor_idx + 1
+        display_idx = indoor_idx
         self.entity_id = f"switch.lgac_{display_idx:02d}_lock"
         self._attr_unique_id = f"lgac_{group_idx:02x}_{indoor_idx:02x}_lock_sw"
         self._attr_name = f"에어컨 {display_idx:02d} 리모컨 잠금"
@@ -25,7 +25,7 @@ class LGACLockSwitch(SwitchEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        display_idx = self._indoor + 1
+        display_idx = self._indoor
         return DeviceInfo(
             identifiers={(DOMAIN, f"lgac_device_{self._group:02x}_{self._indoor:02x}")},
             name=f"에어컨 {display_idx:02d}",
