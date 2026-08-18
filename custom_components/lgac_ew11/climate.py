@@ -25,7 +25,7 @@ class LGACAirConditioner(ClimateEntity):
         self._attr_precision = PRECISION_TENTHS
         self._attr_temperature_unit = UnitOfTemperature.CELSIUS
         
-        # [핵심] 난방(HEAT) 기능은 제외하고 냉방, 제습, 송풍, 자동, 꺼짐만 지원
+        # 지원하는 모드 정의 (난방 제외)
         self._attr_hvac_modes = [
             HVACMode.COOL, HVACMode.DRY, HVACMode.FAN_ONLY, 
             HVACMode.AUTO, HVACMode.OFF
@@ -33,9 +33,12 @@ class LGACAirConditioner(ClimateEntity):
         self._attr_fan_modes = ["silent", "low", "medium", "high", "power", "auto"]
         self._attr_swing_modes = ["fix", "auto", "vertical", "horizontal"]
         
+        # [핵심 수정] AttributeError 방지를 위한 현재 상태 속성 필수 초기화
         self._attr_hvac_mode = HVACMode.OFF
         self._attr_current_temperature = 24.0
         self._attr_target_temperature = 24.0
+        self._attr_fan_mode = "medium"
+        self._attr_swing_mode = "fix"
 
     @property
     def target_temperature_step(self):
@@ -83,8 +86,19 @@ class LGACAirConditioner(ClimateEntity):
 
     @callback
     def _handle_update(self, data):
+        """실시간 패킷 수신 시 상태 동기화"""
         self._attr_current_temperature = data.get("current_temperature", self._attr_current_temperature)
         self._attr_target_temperature = data.get("target_temperature", self._attr_target_temperature)
+        self._attr_fan_mode = data.get("fan_mode", self._attr_fan_mode)
+        self._attr_swing_mode = data.get("swing_mode", self._attr_swing_mode)
+        
+        hvac_str = data.get("hvac_mode")
+        if hvac_str:
+            try:
+                self._attr_hvac_mode = HVACMode(hvac_str)
+            except ValueError:
+                pass
+                
         self.async_write_ha_state()
 
     async def async_added_to_hass(self):
