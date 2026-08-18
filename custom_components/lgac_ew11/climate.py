@@ -4,7 +4,10 @@ from homeassistant.components.climate.const import (
 )
 from homeassistant.const import PRECISION_TENTHS
 from homeassistant.helpers.entity import DeviceInfo
-from .const import DOMAIN
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from .const import DOMAIN, CONF_TEMP_STEP
 
 class LGACAirConditioner(ClimateEntity):
     """에어컨 실내기 독립 기기 엔티티"""
@@ -13,25 +16,27 @@ class LGACAirConditioner(ClimateEntity):
         self.hub = hub
         self._group = group_idx
         self._indoor = indoor_idx
-        
-        # [핵심] 사용자가 설정한 온도 조절 단위 (0.5 또는 1.0)를 속성으로 저장
         self._temp_step = temp_step
         
+        # 내부 인덱스(0부터)를 UI 인덱스(1부터)로 치환
         display_idx = indoor_idx + 1
+        
+        # 엔티티 ID 강제 지정 (예: climate.lgac_01_cm)
         self.entity_id = f"climate.lgac_{display_idx:02d}_cm"
         self._attr_unique_id = f"lgac_{group_idx:02x}_{indoor_idx:02x}_cm"
         self._attr_name = f"에어컨 {display_idx:02d}"
 
-        # [핵심] Climate 엔티티의 UI 표시를 소수점 1자리로 강제 (예: 25.0)
+        # 소수점 1자리 표시 강제
         self._attr_precision = PRECISION_TENTHS
 
     @property
     def target_temperature_step(self):
-        """[핵심] 사용자가 초기 구성에서 선택한 0.5도 또는 1.0도 단위 적용"""
+        """초기 구성 시 선택한 조절 단위(0.5 또는 1.0) 반영"""
         return self._temp_step
 
     @property
     def device_info(self) -> DeviceInfo:
+        """기기(Device) 탭에서 하나의 에어컨으로 묶어주는 설정"""
         display_idx = self._indoor + 1
         return DeviceInfo(
             identifiers={(DOMAIN, f"lgac_device_{self._group:02x}_{self._indoor:02x}")},
@@ -60,3 +65,20 @@ class LGACAirConditioner(ClimateEntity):
 
     async def async_set_hvac_mode(self, hvac_mode):
         pass
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """climate 엔티티 생성 진입점"""
+    hub = hass.data[DOMAIN][config_entry.entry_id]
+    temp_step = config_entry.data.get(CONF_TEMP_STEP, 1.0)
+    
+    entities = []
+    # 감지된 기기 순회 (현재는 테스트를 위해 0번 기기 강제 생성)
+    if not entities:
+        entities.append(LGACAirConditioner(hub, 0, 0, temp_step))
+        
+    async_add_entities(entities)

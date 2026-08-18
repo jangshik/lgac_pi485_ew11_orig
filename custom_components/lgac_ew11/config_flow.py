@@ -8,9 +8,12 @@ class LGACEW11ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input=None):
         if user_input is not None:
-            return self.async_create_entry(title=f"LGAC EW11 ({user_input[CONF_IP]})", data=user_input)
+            return self.async_create_entry(
+                title=f"LGAC EW11 ({user_input[CONF_IP]})", 
+                data=user_input
+            )
 
-        # vol.In을 사용하여 0.5, 1.0 선택 드롭다운 생성
+        # UI에서 입력받을 항목 정의 (IP, 포트, 온도 조절 단위)
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema({
