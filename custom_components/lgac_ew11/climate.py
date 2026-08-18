@@ -8,11 +8,9 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from .const import DOMAIN, CONF_TEMP_STEP, SIGNAL_NEW_DEVICE
+from .const import DOMAIN, CONF_TEMP_STEP, SIGNAL_NEW_DEVICE, SIGNAL_UPDATE_DEVICE
 
 class LGACAirConditioner(ClimateEntity):
-    """에어컨 실내기 독립 기기 엔티티"""
-
     def __init__(self, hub, group_idx, indoor_idx, temp_step):
         self.hub = hub
         self._group = group_idx
@@ -20,31 +18,27 @@ class LGACAirConditioner(ClimateEntity):
         self._temp_step = temp_step
         
         display_idx = indoor_idx + 1
-        
-        # 엔티티 ID 및 고유 ID 설정
         self.entity_id = f"climate.lgac_{display_idx:02d}_cm"
         self._attr_unique_id = f"lgac_{group_idx:02x}_{indoor_idx:02x}_cm"
         self._attr_name = f"에어컨 {display_idx:02d}"
         
-        # [필수 설정] 온도 표시 정밀도 및 섭씨 단위 지정
         self._attr_precision = PRECISION_TENTHS
         self._attr_temperature_unit = UnitOfTemperature.CELSIUS
         
-        # [필수 설정] 에어컨이 지원하는 작동 모드 정의 (에러 방지)
+        # [핵심] 난방(HEAT) 기능은 제외하고 냉방, 제습, 송풍, 자동, 꺼짐만 지원
         self._attr_hvac_modes = [
-            HVACMode.COOL,
-            HVACMode.DRY,
-            HVACMode.FAN_ONLY,
-            HVACMode.AUTO,
-            HVACMode.OFF
+            HVACMode.COOL, HVACMode.DRY, HVACMode.FAN_ONLY, 
+            HVACMode.AUTO, HVACMode.OFF
         ]
+        self._attr_fan_modes = ["silent", "low", "medium", "high", "power", "auto"]
+        self._attr_swing_modes = ["fix", "auto", "vertical", "horizontal"]
         
-        # [필수 설정] 지원하는 풍속 모드 정의
-        self._attr_fan_modes = ["low", "medium", "high", "auto"]
+        self._attr_hvac_mode = HVACMode.OFF
+        self._attr_current_temperature = 24.0
+        self._attr_target_temperature = 24.0
 
     @property
     def target_temperature_step(self):
-        """초기 구성 시 선택한 조절 단위(0.5 또는 1.0) 반영"""
         return self._temp_step
 
     @property
@@ -54,40 +48,51 @@ class LGACAirConditioner(ClimateEntity):
             identifiers={(DOMAIN, f"lgac_device_{self._group:02x}_{self._indoor:02x}")},
             name=f"에어컨 {display_idx:02d}",
             manufacturer="LG",
-            model="System Air Conditioner",
+            model="System Air Conditioner (EW11)",
         )
 
     @property
     def supported_features(self):
         return (
             ClimateEntityFeature.TARGET_TEMPERATURE | 
-            ClimateEntityFeature.FAN_MODE
+            ClimateEntityFeature.FAN_MODE |
+            ClimateEntityFeature.SWING_MODE
         )
 
-    @property
-    def hvac_mode(self):
-        return HVACMode.COOL
-
-    @property
-    def target_temperature(self):
-        return 25.0
-
     async def async_set_temperature(self, **kwargs):
-        pass
+        temp = kwargs.get("temperature")
+        if temp is not None:
+            self._attr_target_temperature = temp
+            await self.hub.send_command(self._group, self._indoor, "temp", temp)
+            self.async_write_ha_state()
 
     async def async_set_hvac_mode(self, hvac_mode):
-        pass
+        self._attr_hvac_mode = hvac_mode
+        await self.hub.send_command(self._group, self._indoor, "hvac", hvac_mode)
+        self.async_write_ha_state()
 
     async def async_set_fan_mode(self, fan_mode):
-        pass
+        self._attr_fan_mode = fan_mode
+        await self.hub.send_command(self._group, self._indoor, "fan", fan_mode)
+        self.async_write_ha_state()
+
+    async def async_set_swing_mode(self, swing_mode):
+        self._attr_swing_mode = swing_mode
+        await self.hub.send_command(self._group, self._indoor, "swing", swing_mode)
+        self.async_write_ha_state()
+
+    @callback
+    def _handle_update(self, data):
+        self._attr_current_temperature = data.get("current_temperature", self._attr_current_temperature)
+        self._attr_target_temperature = data.get("target_temperature", self._attr_target_temperature)
+        self.async_write_ha_state()
+
+    async def async_added_to_hass(self):
+        signal = f"{SIGNAL_UPDATE_DEVICE}_{self.hub.entry_id}_{self._group}_{self._indoor}"
+        self.async_on_remove(async_dispatcher_connect(self.hass, signal, self._handle_update))
 
 
-async def async_setup_entry(
-    hass: HomeAssistant, 
-    config_entry: ConfigEntry, 
-    async_add_entities: AddEntitiesCallback
-) -> None:
-    """climate 엔티티 동적 생성 진입점"""
+async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     hub = hass.data[DOMAIN][config_entry.entry_id]
     temp_step = config_entry.data.get(CONF_TEMP_STEP, 1.0)
     
@@ -95,15 +100,9 @@ async def async_setup_entry(
     def async_add_new_climate(group_idx, indoor_idx):
         async_add_entities([LGACAirConditioner(hub, group_idx, indoor_idx, temp_step)])
 
-    # 실시간 감지 신호 연결
     config_entry.async_on_unload(
-        async_dispatcher_connect(
-            hass,
-            f"{SIGNAL_NEW_DEVICE}_{config_entry.entry_id}",
-            async_add_new_climate
-        )
+        async_dispatcher_connect(hass, f"{SIGNAL_NEW_DEVICE}_{config_entry.entry_id}", async_add_new_climate)
     )
 
-    # 이미 감지된 기기 로드
     for group_idx, indoor_idx in hub.devices.keys():
         async_add_new_climate(group_idx, indoor_idx)
