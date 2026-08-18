@@ -16,14 +16,12 @@ class LGACSubSensor(SensorEntity):
         self.entity_id = f"sensor.lgac_{display_idx:02d}_{sensor_type}"
         self._attr_unique_id = f"lgac_{group_idx:02x}_{indoor_idx:02x}_{sensor_type}"
         
-        # 센서 유형별 속성 분기
         if sensor_type in ["pipe1_temperature", "pipe2_temperature", "outdoor_temperature"]:
             self._attr_device_class = SensorDeviceClass.TEMPERATURE
             self._attr_native_unit_of_measurement = "°C"
             self._attr_suggested_display_precision = 2
-            self._attr_native_value = 25.0
+            self._attr_native_value = 0.0
         else:
-            # 실외기 작동 여부 및 최종 패킷 상태 센서
             self._attr_native_value = "Off" if sensor_type == "outdoor_oper" else "No Packet"
 
         if sensor_type == "pipe1_temperature":
@@ -46,11 +44,11 @@ class LGACSubSensor(SensorEntity):
     @callback
     def _handle_update(self, data):
         if self.sensor_type == "pipe1_temperature":
-            self._attr_native_value = data.get("pipe1_temp", 25.0)
+            self._attr_native_value = data.get("pipe1_temp", 0.0)
         elif self.sensor_type == "pipe2_temperature":
-            self._attr_native_value = data.get("pipe2_temp", 25.0)
+            self._attr_native_value = data.get("pipe2_temp", 0.0)
         elif self.sensor_type == "outdoor_temperature":
-            self._attr_native_value = data.get("outdoor_temp", 15.0)
+            self._attr_native_value = data.get("outdoor_temp", 0.0)
         elif self.sensor_type == "outdoor_oper":
             self._attr_native_value = data.get("outdoor_oper", "Off")
         elif self.sensor_type == "packet_state":
@@ -72,7 +70,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
             LGACSubSensor(group_idx, indoor_idx, "pipe2_temperature"),
             LGACSubSensor(group_idx, indoor_idx, "outdoor_temperature"),
             LGACSubSensor(group_idx, indoor_idx, "outdoor_oper"),
-            LGACSubSensor(group_idx, indoor_idx, "packet_state") # 최종 패킷 센서 추가
+            LGACSubSensor(group_idx, indoor_idx, "packet_state")
         ])
 
     config_entry.async_on_unload(

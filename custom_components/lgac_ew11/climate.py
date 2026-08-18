@@ -25,7 +25,6 @@ class LGACAirConditioner(ClimateEntity):
         self._attr_precision = PRECISION_TENTHS
         self._attr_temperature_unit = UnitOfTemperature.CELSIUS
         
-        # 지원하는 모드 정의 (난방 제외)
         self._attr_hvac_modes = [
             HVACMode.COOL, HVACMode.DRY, HVACMode.FAN_ONLY, 
             HVACMode.AUTO, HVACMode.OFF
@@ -33,7 +32,6 @@ class LGACAirConditioner(ClimateEntity):
         self._attr_fan_modes = ["silent", "low", "medium", "high", "power", "auto"]
         self._attr_swing_modes = ["fix", "auto", "vertical", "horizontal"]
         
-        # [핵심 수정] AttributeError 방지를 위한 현재 상태 속성 필수 초기화
         self._attr_hvac_mode = HVACMode.OFF
         self._attr_current_temperature = 24.0
         self._attr_target_temperature = 24.0
@@ -66,39 +64,29 @@ class LGACAirConditioner(ClimateEntity):
         temp = kwargs.get("temperature")
         if temp is not None:
             self._attr_target_temperature = temp
-            await self.hub.send_command(self._group, self._indoor, "temp", temp)
+            await self.hub.send_command(self._group, self._indoor, "temp", int(temp))
             self.async_write_ha_state()
 
     async def async_set_hvac_mode(self, hvac_mode):
         self._attr_hvac_mode = hvac_mode
-        await self.hub.send_command(self._group, self._indoor, "hvac", hvac_mode)
+        await self.hub.send_command(self._group, self._indoor, "hvac", 0 if hvac_mode == HVACMode.OFF else 1)
         self.async_write_ha_state()
 
     async def async_set_fan_mode(self, fan_mode):
         self._attr_fan_mode = fan_mode
-        await self.hub.send_command(self._group, self._indoor, "fan", fan_mode)
+        await self.hub.send_command(self._group, self._indoor, "fan", 1)
         self.async_write_ha_state()
 
     async def async_set_swing_mode(self, swing_mode):
         self._attr_swing_mode = swing_mode
-        await self.hub.send_command(self._group, self._indoor, "swing", swing_mode)
+        await self.hub.send_command(self._group, self._indoor, "swing", 1)
         self.async_write_ha_state()
 
     @callback
     def _handle_update(self, data):
-        """실시간 패킷 수신 시 상태 동기화"""
         self._attr_current_temperature = data.get("current_temperature", self._attr_current_temperature)
         self._attr_target_temperature = data.get("target_temperature", self._attr_target_temperature)
-        self._attr_fan_mode = data.get("fan_mode", self._attr_fan_mode)
-        self._attr_swing_mode = data.get("swing_mode", self._attr_swing_mode)
-        
-        hvac_str = data.get("hvac_mode")
-        if hvac_str:
-            try:
-                self._attr_hvac_mode = HVACMode(hvac_str)
-            except ValueError:
-                pass
-                
+        self._attr_hvac_mode = HVACMode.COOL if data.get("is_on") else HVACMode.OFF
         self.async_write_ha_state()
 
     async def async_added_to_hass(self):

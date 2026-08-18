@@ -35,12 +35,12 @@ class LGACLockSwitch(SwitchEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         self._attr_is_on = True
-        await self.hub.send_command(self._group, self._indoor, "lock_on", 1)
+        await self.hub.send_command(self._group, self._indoor, "lock_on", 6)
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         self._attr_is_on = False
-        await self.hub.send_command(self._group, self._indoor, "lock_off", 0)
+        await self.hub.send_command(self._group, self._indoor, "lock_off", 2)
         self.async_write_ha_state()
 
     @callback
