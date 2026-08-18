@@ -7,6 +7,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from .const import DOMAIN, CONF_TEMP_STEP, SIGNAL_NEW_DEVICE
+from homeassistant.core import callback # 추가
 
 class LGACAirConditioner(ClimateEntity):
     def __init__(self, hub, group_idx, indoor_idx, temp_step):
@@ -58,7 +59,9 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
     hub = hass.data[DOMAIN][config_entry.entry_id]
     temp_step = config_entry.data.get(CONF_TEMP_STEP, 1.0)
     
+    @callback
     def async_add_new_climate(group_idx, indoor_idx):
+        """메인 이벤트 루프에서 안전하게 엔티티 추가"""
         async_add_entities([LGACAirConditioner(hub, group_idx, indoor_idx, temp_step)])
 
     # 새 기기 신호 대기
@@ -70,6 +73,6 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
         )
     )
 
-    # 이미 감지된 기기들을 로드 (HA 재시작 시 필요)
+    # 이미 감지된 기기들을 로드
     for group_idx, indoor_idx in hub.devices.keys():
         async_add_new_climate(group_idx, indoor_idx)

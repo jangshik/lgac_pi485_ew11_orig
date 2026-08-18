@@ -5,6 +5,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from .const import DOMAIN, SIGNAL_NEW_DEVICE
+from homeassistant.core import callback # 추가
 
 class LGACSubSensor(SensorEntity):
     def __init__(self, group_idx, indoor_idx, sensor_type):
@@ -32,7 +33,9 @@ class LGACSubSensor(SensorEntity):
 async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     hub = hass.data[DOMAIN][config_entry.entry_id]
     
+    @callback
     def async_add_new_sensors(group_idx, indoor_idx):
+        """메인 이벤트 루프에서 안전하게 엔티티 추가"""
         async_add_entities([
             LGACSubSensor(group_idx, indoor_idx, "pipe1_temperature"),
             LGACSubSensor(group_idx, indoor_idx, "outdoor_temperature")

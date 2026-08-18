@@ -34,25 +34,22 @@ class LGACEW11Hub:
 
     async def parse_packet(self, data: bytes):
         """패킷을 파싱하여 새로운 실내기를 동적으로 등록"""
-        # LG 패킷은 일반적으로 80 00 A3 또는 18 02 A3 등으로 시작
-        # 패킷 길이(최소 10바이트 이상)를 검증하고 그룹/실내기 번호를 추출합니다.
         if len(data) >= 10:
-            # 바이트 배열에서 4번째, 5번째 값이 그룹과 실내기 번호
             group_idx = data[3]
             indoor_idx = data[4]
             
             device_key = (group_idx, indoor_idx)
             
-            # 처음 보는 실내기 번호라면?
             if device_key not in self.devices:
                 _LOGGER.info(f"새로운 에어컨 감지됨: 그룹 {group_idx:02X}, 실내기 {indoor_idx:02X}")
                 self.devices[device_key] = True
                 
-                # climate, sensor, switch 파일에 기기를 생성하라고 신호를 보냄
                 signal = f"{SIGNAL_NEW_DEVICE}_{self.entry_id}"
-                async_dispatcher_send(self.hass, signal, group_idx, indoor_idx)
-
-            # TODO: 이후 온도, 모드 등 상세 상태 업데이트 로직 추가
+                
+                # [수정됨] 메인 이벤트 루프 스레드에서 안전하게 디스패처 호출
+                self.hass.loop.call_soon_threadsafe(
+                    async_dispatcher_send, self.hass, signal, group_idx, indoor_idx
+                )
 
     async def send_packet(self, command_bytes: bytes):
         if self.writer:
